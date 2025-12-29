@@ -2,50 +2,55 @@ import { Injectable } from '@nestjs/common';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { Product } from './entities/product.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
 @Injectable()
 export class ProductsService {
-  private products: Product[] = [
-    { id: 1, name: 'Product A', description: 'Description A', price: 100 },
-    { id: 2, name: 'Product B', description: 'Description B', price: 200 },
-  ];
-  create(createProductDto: CreateProductDto) {
-    const newProduct = { id: Date.now(), ...createProductDto };
-    this.products.push(newProduct);
+  constructor(
+    @InjectRepository(Product) private productRepository: Repository<Product>,
+  ) {}
+  async create(createProductDto: CreateProductDto): Promise<Product> {
+    const newProduct: Product = {
+      id: Date.now(),
+      ...createProductDto,
+    };
+    await this.productRepository.save(newProduct);
     return newProduct;
   }
 
-  findAll() {
-    return this.products;
+  findAll(): Promise<Product[]> {
+    return this.productRepository.find();
   }
 
-  findOne(id: number) {
-    return this.products.find((product) => product.id === id);
-  }
-
-  update(id: number, updateProductDto: UpdateProductDto) {
-    const productIndex = this.products.findIndex(
-      (product) => product.id === id,
-    );
-    if (productIndex === -1) {
+  async findOne(id: number): Promise<Product | null> {
+    const product = await this.productRepository.findOneBy({ id });
+    if (!product) {
       return null;
     }
-    this.products[productIndex] = {
-      ...this.products[productIndex],
+    return product;
+  }
+
+  async update(
+    id: number,
+    updateProductDto: UpdateProductDto,
+  ): Promise<Product | null> {
+    const currentProduct = await this.productRepository.findOneBy({ id });
+    if (!currentProduct) {
+      return null;
+    }
+    const updatedProduct = {
+      ...currentProduct,
       ...updateProductDto,
     };
-    return this.products[productIndex];
+    return this.productRepository.save(updatedProduct);
   }
 
-  remove(id: number) {
-    const productIndex = this.products.findIndex(
-      (product) => product.id === id,
-    );
-    if (productIndex === -1) {
+  async remove(id: number): Promise<void | null> {
+    const productToRemove = await this.productRepository.findOneBy({ id });
+    if (!productToRemove) {
       return null;
     }
-    const removedProduct = this.products[productIndex];
-    this.products.splice(productIndex, 1);
-    return removedProduct;
+    await this.productRepository.delete(id);
   }
 }
