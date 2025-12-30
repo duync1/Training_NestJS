@@ -1,29 +1,52 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-/* eslint-disable @typescript-eslint/no-unsafe-call */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ProductsModule } from './modules/products/products.module';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { AuthModule } from './modules/auth/auth.module';
 import { Product } from './modules/products/entities/product.entity';
+import { User } from './modules/auth/entities/user.entity';
+import { JwtAuthGuard } from './commons/guards/jwt-auth.guard';
+import { RolesGuard } from './commons/guards/roles.guard';
+import { TransformInterceptor } from './commons/interceptors/transform.interceptor';
+import { LoggingInterceptor } from './commons/interceptors/logging.interceptor';
+import { config } from './config';
 
 @Module({
   imports: [
     TypeOrmModule.forRoot({
-      type: 'mysql',
-      database: 'nestjs',
-      host: 'localhost',
-      port: 4306,
-      username: 'root',
-      password: '',
-      entities: [Product],
-      synchronize: true,
+      type: config.database.type,
+      host: config.database.host,
+      port: config.database.port,
+      username: config.database.username,
+      password: config.database.password,
+      database: config.database.database,
+      entities: [Product, User],
+      synchronize: config.database.synchronize,
     }),
     ProductsModule,
+    AuthModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: LoggingInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: TransformInterceptor,
+    },
+  ],
 })
 export class AppModule {}

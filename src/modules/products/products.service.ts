@@ -4,6 +4,8 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { Product } from './entities/product.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { PaginationQueryDto } from './dto/pagination-query.dto';
+import { randomInt } from 'crypto';
 
 @Injectable()
 export class ProductsService {
@@ -12,15 +14,33 @@ export class ProductsService {
   ) {}
   async create(createProductDto: CreateProductDto): Promise<Product> {
     const newProduct: Product = {
-      id: Date.now(),
+      id: randomInt(1, 1000000),
       ...createProductDto,
     };
     await this.productRepository.save(newProduct);
     return newProduct;
   }
 
-  findAll(): Promise<Product[]> {
-    return this.productRepository.find();
+  async findAll(query?: PaginationQueryDto): Promise<{
+    items: Product[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
+    const page = query?.page || 1;
+    const limit = query?.limit || 10;
+    const [items, total] = await this.productRepository.findAndCount({
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   async findOne(id: number): Promise<Product | null> {
