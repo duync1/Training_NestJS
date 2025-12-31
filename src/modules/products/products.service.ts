@@ -13,10 +13,10 @@ export class ProductsService {
     @InjectRepository(Product) private productRepository: Repository<Product>,
   ) {}
   async create(createProductDto: CreateProductDto): Promise<Product> {
-    const newProduct: Product = {
+    const newProduct: Product = this.productRepository.create({
       id: randomInt(1, 1000000),
       ...createProductDto,
-    };
+    });
     await this.productRepository.save(newProduct);
     return newProduct;
   }
@@ -33,6 +33,7 @@ export class ProductsService {
     const [items, total] = await this.productRepository.findAndCount({
       skip: (page - 1) * limit,
       take: limit,
+      order: { createdAt: 'DESC' },
     });
     return {
       items,
