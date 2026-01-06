@@ -30,11 +30,26 @@ export class ProductsService {
   }> {
     const page = query?.page || 1;
     const limit = query?.limit || 10;
-    const [items, total] = await this.productRepository.findAndCount({
-      skip: (page - 1) * limit,
-      take: limit,
-      order: { createdAt: 'DESC' },
-    });
+    const search = query?.search || '';
+    const sortPrice = query?.sortPrice || 'DESC';
+
+    const queryBuilder = this.productRepository.createQueryBuilder('product');
+
+    // Add search filter if provided
+    if (search) {
+      queryBuilder.where('product.name LIKE :search', {
+        search: `%${search}%`,
+      });
+    }
+
+    // Add sorting by price
+    queryBuilder.orderBy('product.price', sortPrice);
+
+    const [items, total] = await queryBuilder
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
     return {
       items,
       total,
